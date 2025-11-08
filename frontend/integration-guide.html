@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyneSound - Integration Guide</title>
+    <style>
+        /* 你队友的样式可以放在这里 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* 音频播放器样式 - 可以自定义 */
+        #audioPlayer {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            color: white;
+        }
+
+        #audioPlayer h3 {
+            margin-bottom: 15px;
+            color: white;
+        }
+
+        #musicAudio {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        #downloadLink {
+            display: inline-block;
+            padding: 12px 24px;
+            background: white;
+            color: #667eea;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        #downloadLink:hover {
+            background: #f0f0f0;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .error {
+            display: none;
+            color: red;
+            padding: 10px;
+            background: #ffe0e0;
+            border-radius: 5px;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵🎨 SyneSound Integration Guide</h1>
+
+        <!-- 你队友的前端内容放在这里 -->
+
+        <!-- 加载状态 -->
+        <div class="loading" id="loading">
+            <p id="loadingText">Generating music...</p>
+        </div>
+
+        <!-- 错误提示 -->
+        <div class="error" id="error"></div>
+
+        <!-- 音频播放器 - 必需的 HTML 结构 -->
+        <div id="audioPlayer">
+            <h3>🎵 Your Generated Music</h3>
+            <audio controls id="musicAudio">
+                <source id="audioSource" src="" type="audio/wav">
+                Your browser does not support the audio element.
+            </audio>
+            <div style="text-align: center;">
+                <a id="downloadLink" download="synesound-music.wav">📥 Download Music</a>
+            </div>
+        </div>
+
+        <!-- 示例：生成音乐按钮 -->
+        <button id="generateBtn" onclick="handleGenerateMusic()">🎵 Generate Music</button>
+    </div>
+
+    <!-- 引入音乐生成模块 -->
+    <script src="music-generator.js"></script>
+
+    <script>
+        // ==============================================
+        // 方式 1: 使用简化的 generateAndPlayMusic 函数
+        // ==============================================
+        async function handleGenerateMusic() {
+            // 假设你从队友的前端获取了选中的颜色
+            const selectedColors = ['#FFD700', '#FFA500']; // 示例颜色
+
+            try {
+                await generateAndPlayMusic(selectedColors, {
+                    loadingId: 'loading',
+                    loadingTextId: 'loadingText',
+                    errorId: 'error',
+                    audioPlayerId: 'audioPlayer',
+                    audioElementId: 'musicAudio',
+                    downloadLinkId: 'downloadLink',
+                    generateButtonId: 'generateBtn'
+                });
+                console.log('Music generated successfully!');
+            } catch (err) {
+                console.error('Failed to generate music:', err);
+            }
+        }
+
+        // ==============================================
+        // 方式 2: 手动控制每个步骤（更灵活）
+        // ==============================================
+        async function handleGenerateMusicManual() {
+            const selectedColors = ['#FFD700', '#FFA500'];
+
+            try {
+                // 显示加载状态
+                document.getElementById('loading').classList.add('show');
+                document.getElementById('generateBtn').disabled = true;
+
+                // 生成音乐
+                const result = await generateMusicFromColors(selectedColors, {
+                    duration: 20,
+                    provider: 'replicate',
+                    onProgress: (message) => {
+                        document.getElementById('loadingText').textContent = message;
+                    },
+                    onSuccess: (result) => {
+                        console.log('Generation complete!', result.musicParameters);
+                    },
+                    onError: (error) => {
+                        console.error('Generation failed:', error);
+                    }
+                });
+
+                // 播放音频
+                playAudio(result.audioUrl);
+
+                // 设置下载链接
+                setupDownloadLink(result.audioUrl, 'downloadLink', 'my-music.wav');
+
+                // 显示播放器
+                showAudioPlayer('audioPlayer');
+
+            } catch (err) {
+                // 显示错误
+                const errorElement = document.getElementById('error');
+                errorElement.textContent = `Error: ${err.message}`;
+                errorElement.classList.add('show');
+            } finally {
+                // 隐藏加载状态
+                document.getElementById('loading').classList.remove('show');
+                document.getElementById('generateBtn').disabled = false;
+            }
+        }
+
+        // ==============================================
+        // 方式 3: 只预览参数，不生成音频
+        // ==============================================
+        async function handlePreviewParameters() {
+            const selectedColors = ['#FFD700', '#FFA500'];
+
+            try {
+                const parameters = await previewMusicParameters(selectedColors);
+                console.log('Music parameters:', parameters);
+                // 显示参数在你的 UI 中
+                alert(`
+                    Key: ${parameters.key}
+                    Mode: ${parameters.mode}
+                    Tempo: ${parameters.tempo} BPM
+                    Mood: ${parameters.mood}
+                `);
+            } catch (err) {
+                console.error('Preview failed:', err);
+            }
+        }
+
+        // ==============================================
+        // 使用示例：整合到你队友的点击事件
+        // ==============================================
+
+        // 假设队友的前端有一个函数来获取选中的颜色
+        function getSelectedColors() {
+            // 这里应该返回用户选择的颜色数组
+            return ['#FFD700', '#FFA500', '#87CEEB'];
+        }
+
+        // 在队友的 "Generate Music" 按钮点击事件中调用
+        document.getElementById('generateBtn').addEventListener('click', async () => {
+            const colors = getSelectedColors();
+
+            if (colors.length === 0) {
+                alert('Please select at least one color!');
+                return;
+            }
+
+            await generateAndPlayMusic(colors);
+        });
+    </script>
+</body>
+</html>

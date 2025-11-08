@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SyneSound - Visual Music Composition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000000;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Particle background */
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Full screen canvas */
+        #mainCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            cursor: crosshair;
+            background: transparent;
+            z-index: 1;
+        }
+
+        /* Floating Panels - Collapsible */
+        .floating-panel {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            z-index: 100;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            cursor: move;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .panel-toggle {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0 8px;
+            transition: transform 0.3s;
+        }
+
+        .panel-toggle:hover {
+            color: rgba(255, 255, 255, 1);
+        }
+
+        .panel-toggle.collapsed {
+            transform: rotate(-90deg);
+        }
+
+        .panel-content {
+            padding: 16px;
+            max-height: 70vh;
+            overflow-y: auto;
+            transition: max-height 0.3s ease, padding 0.3s ease;
+        }
+
+        .panel-content.collapsed {
+            max-height: 0;
+            padding: 0 16px;
+            overflow: hidden;
+        }
+
+        /* Palette Panel */
+        #palettePanel {
+            top: 20px;
+            left: 20px;
+            min-width: 300px;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .mode-btn {
+            padding: 6px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.3s;
+            font-size: 11px;
+        }
+
+        .mode-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .mode-btn.active {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .color-palette {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .color-item {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: grab;
+            transition: transform 0.2s;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        .color-item:hover {
+            transform: scale(1.15);
+        }
+
+        .color-item:active {
+            cursor: grabbing;
+        }
+
+        .color-item.dragging {
+            opacity: 0.6;
+            transform: scale(0.9);
+        }
+
+        /* Controls Panel */
+        #controlsPanel {
+            bottom: 20px;
+            left: 20px;
+            min-width: 280px;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        .control-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .rhythm-slider {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .rhythm-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .style-options {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .style-option {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+            font-size: 11px;
+        }
+
+        .style-option:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .style-option.active {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .instrument-select {
+            width: 100%;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            color: #ffffff;
+            font-size: 12px;
+        }
+
+        .instrument-select option {
+            background: #000000;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 12px;
+            transition: all 0.3s;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-primary {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Output Preview Panel */
+        #outputPanel {
+            top: 20px;
+            right: 20px;
+            width: 400px;
+            max-height: 80vh;
+        }
+
+        .output-section {
+            margin-bottom: 16px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .output-section:last-child {
+            border-bottom: none;
+        }
+
+        .output-label {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Step Progress Styles */
+        .step-progress {
+            margin-top: 16px;
+        }
+
+        .step-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 12px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            border-left: 3px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s;
+        }
+
+        .step-item.active {
+            background: rgba(255, 255, 255, 0.1);
+            border-left-color: rgba(100, 200, 255, 0.8);
+            animation: pulse 2s infinite;
+        }
+
+        .step-item.completed {
+            background: rgba(100, 200, 100, 0.15);
+            border-left-color: rgba(100, 200, 100, 0.8);
+        }
+
+        .step-item.error {
+            background: rgba(255, 100, 100, 0.15);
+            border-left-color: rgba(255, 100, 100, 0.8);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-title {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        .step-description {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.6);
+            line-height: 1.4;
+        }
+
+        .step-time {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 4px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, rgba(100, 200, 255, 0.8), rgba(150, 220, 255, 0.8));
+            border-radius: 2px;
+            transition: width 0.3s;
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -100% 0; }
+            100% { background-position: 100% 0; }
+        }
+
+        .output-value {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.9);
+            line-height: 1.5;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-top: 2px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Ball tooltip */
+        .ball-tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: #ffffff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            pointer-events: none;
+            z-index: 50;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: none;
+        }
+
+        /* Connection line style */
+        .connection-line {
+            stroke: rgba(255, 255, 255, 0.4);
+            stroke-width: 2;
+            fill: none;
+            pointer-events: none;
+        }
+
+        .connection-arrow {
+            fill: rgba(255, 255, 255, 0.6);
+            stroke: rgba(255, 255, 255, 0.6);
+            stroke-width: 1;
+        }
+
+        /* Rhythm Visualizer */
+        .rhythm-container {
+            position: relative;
+        }
+
+        .rhythm-visualizer {
+            display: flex;
+            gap: 4px;
+            margin-top: 12px;
+            height: 40px;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .rhythm-bar {
+            width: 8px;
+            background: linear-gradient(to top, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.8));
+            border-radius: 4px 4px 0 0;
+            transition: height 0.3s ease;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        #rhythmBar1 { animation-delay: 0s; }
+        #rhythmBar2 { animation-delay: 0.1s; }
+        #rhythmBar3 { animation-delay: 0.2s; }
+        #rhythmBar4 { animation-delay: 0.3s; }
+        #rhythmBar5 { animation-delay: 0.4s; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+
+        .rhythm-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+        }
+
+        /* History Item */
+        .history-item {
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(4px);
+        }
+
+        .history-item-header {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 6px;
+        }
+
+        .history-item-colors {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 6px;
+        }
+
+        .history-color-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .history-item-info {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* Toggle History Button */
+        .toggle-history-btn {
+            position: fixed;
+            top: 20px;
+            left: 360px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            z-index: 100;
+            transition: all 0.3s;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .toggle-history-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <!-- Particle Background -->
+    <canvas id="particleCanvas"></canvas>
+
+    <!-- Main Canvas -->
+    <canvas id="mainCanvas"></canvas>
+    <div class="ball-tooltip" id="ballTooltip"></div>
+
+    <!-- Toggle History Button -->
+    <button class="toggle-history-btn" id="toggleHistoryBtn">History (0)</button>
+
+    <!-- Palette Panel -->
+    <div class="floating-panel" id="palettePanel">
+        <div class="panel-header">
+            <div class="panel-title">Color Palette</div>
+            <button class="panel-toggle" data-panel="palettePanel">▼</button>
+        </div>
+        <div class="panel-content" id="paletteContent">
+            <div class="mode-selector">
+                <button class="mode-btn active" data-mode="ionian">Ionian</button>
+                <button class="mode-btn" data-mode="lydian">Lydian</button>
+                <button class="mode-btn" data-mode="dorian">Dorian</button>
+                <button class="mode-btn" data-mode="aeolian">Aeolian</button>
+                <button class="mode-btn" data-mode="phrygian">Phrygian</button>
+            </div>
+            <div class="color-palette" id="colorPalette"></div>
+        </div>
+    </div>
+
+    <!-- Controls Panel -->
+    <div class="floating-panel" id="controlsPanel">
+        <div class="panel-header">
+            <div class="panel-title">Controls</div>
+            <button class="panel-toggle" data-panel="controlsPanel">▼</button>
+        </div>
+        <div class="panel-content" id="controlsContent">
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Rhythm Intensity</span>
+                    <span id="rhythmValue">50%</span>
+                </div>
+                <div class="rhythm-container">
+                    <input type="range" class="rhythm-slider" id="rhythmSlider" min="0" max="100" value="50">
+                    <div class="rhythm-visualizer">
+                        <div class="rhythm-bar" id="rhythmBar1"></div>
+                        <div class="rhythm-bar" id="rhythmBar2"></div>
+                        <div class="rhythm-bar" id="rhythmBar3"></div>
+                        <div class="rhythm-bar" id="rhythmBar4"></div>
+                        <div class="rhythm-bar" id="rhythmBar5"></div>
+                    </div>
+                </div>
+                <div class="rhythm-labels">
+                    <span style="font-size: 10px; color: rgba(255,255,255,0.5);">Slow</span>
+                    <span style="font-size: 10px; color: rgba(255,255,255,0.5);">Fast</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">Style</div>
+                <div class="style-options">
+                    <div class="style-option" data-style="ambient">Ambient</div>
+                    <div class="style-option" data-style="classical">Classical</div>
+                    <div class="style-option" data-style="electronic">Electronic</div>
+                    <div class="style-option" data-style="jazz">Jazz</div>
+                    <div class="style-option" data-style="cinematic">Cinematic</div>
+                    <div class="style-option" data-style="minimal">Minimal</div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">Instrument</div>
+                <select class="instrument-select" id="instrumentSelect">
+                    <option value="piano">Piano</option>
+                    <option value="strings">Strings</option>
+                    <option value="synthesizer">Synthesizer</option>
+                    <option value="guitar">Guitar</option>
+                    <option value="orchestral">Orchestral</option>
+                    <option value="mixed">Mixed</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">Emotion Presets</div>
+                <div class="style-options" style="grid-template-columns: repeat(3, 1fr);">
+                    <div class="style-option emotion-preset" data-emotion="anger">Anger</div>
+                    <div class="style-option emotion-preset" data-emotion="happy">Happy</div>
+                    <div class="style-option emotion-preset" data-emotion="sad">Sad</div>
+                    <div class="style-option emotion-preset" data-emotion="calm">Calm</div>
+                    <div class="style-option emotion-preset" data-emotion="mysterious">Mystery</div>
+                    <div class="style-option emotion-preset" data-emotion="energetic">Energy</div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" id="generateBtn">Generate</button>
+            <button class="btn" id="clearBtn">Clear</button>
+            <button class="btn" id="connectModeBtn">Connect Mode: Off</button>
+        </div>
+    </div>
+
+    <!-- Output Preview Panel -->
+    <div class="floating-panel" id="outputPanel">
+        <div class="panel-header">
+            <div class="panel-title">Music Preview</div>
+            <button class="panel-toggle" data-panel="outputPanel">▼</button>
+        </div>
+        <div class="panel-content" id="outputContent">
+            <div class="output-section">
+                <div class="output-label">Status</div>
+                <div class="output-value">Ready to generate</div>
+            </div>
+        </div>
+        <div class="loading" id="loadingIndicator">
+            <div class="spinner"></div>
+            <div style="font-size: 11px; margin-top: 8px;" id="loadingText">Generating...</div>
+        </div>
+        <!-- Step Progress Container -->
+        <div class="step-progress" id="stepProgress" style="display: none;"></div>
+    </div>
+
+    <!-- Audio Player (hidden by default) -->
+    <div class="floating-panel" id="audioPlayerPanel" style="bottom: 20px; right: 20px; width: 350px; display: none;">
+        <div class="panel-header">
+            <div class="panel-title">Generated Music</div>
+            <button class="panel-toggle" data-panel="audioPlayerPanel">▼</button>
+        </div>
+        <div class="panel-content">
+            <audio controls id="musicAudio" style="width: 100%; margin-bottom: 12px;">
+                <source id="audioSource" src="" type="audio/wav">
+                Your browser does not support the audio element.
+            </audio>
+            <div style="text-align: center;">
+                <a id="downloadLink" download="synesound-music.wav" style="display: inline-block; padding: 10px 20px; background: rgba(255, 255, 255, 0.2); color: white; text-decoration: none; border-radius: 4px; font-size: 12px; transition: all 0.3s;">Download Music</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Panel -->
+    <div class="floating-panel" id="historyPanel" style="top: 60px; left: 20px; width: 320px; max-height: calc(100vh - 100px); display: none; z-index: 99;">
+        <div class="panel-header">
+            <div class="panel-title">Generation History</div>
+            <button class="panel-toggle" data-panel="historyPanel">▼</button>
+        </div>
+        <div class="panel-content" id="historyContent" style="max-height: calc(100vh - 160px); overflow-y: auto;">
+            <div style="text-align: center; padding: 20px; color: rgba(255, 255, 255, 0.5); font-size: 12px;">
+                No generations yet
+            </div>
+        </div>
+    </div>
+
+    <!-- Undo/Redo Indicator -->
+    <div id="undoIndicator" style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.8); color: white; padding: 8px 16px; border-radius: 20px; font-size: 11px; display: none; z-index: 1001; pointer-events: none;">
+        <span id="undoText"></span>
+    </div>
+
+    <!-- Error Display -->
+    <div id="errorDisplay" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255, 0, 0, 0.9); color: white; padding: 20px; border-radius: 8px; z-index: 1000; max-width: 400px;"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
